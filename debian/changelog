@@ -1,0 +1,7 @@
+imx908-rpi-dkms (0.1.0-1) unstable; urgency=medium
+
+  * Initial release as a DKMS source package.
+  * Package Sony IMX908 driver from linux-media for Raspberry Pi
+    kernel 6.18 or newer.
+
+ -- Danius Kalvaitis <danius@kurokesu.com>  Fri, 04 Dec 2026 20:38:23 +0200
