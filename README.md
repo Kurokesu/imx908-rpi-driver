@@ -2,7 +2,6 @@
 
 [![Build](https://github.com/Kurokesu/imx908-rpi-driver/actions/workflows/build.yml/badge.svg)](https://github.com/Kurokesu/imx908-rpi-driver/actions/workflows/build.yml)
 [![Code style](https://github.com/Kurokesu/imx908-rpi-driver/actions/workflows/code-style.yml/badge.svg)](https://github.com/Kurokesu/imx908-rpi-driver/actions/workflows/code-style.yml)
-[![Release](https://img.shields.io/github/v/release/Kurokesu/imx908-rpi-driver)](https://github.com/Kurokesu/imx908-rpi-driver/releases/latest)
 [![Kurokesu apt archive](https://img.shields.io/badge/apt-Kurokesu_archive-D70A53?logo=debian)](https://apt.kurokesu.com)
 [![Kernel 6.18+](https://img.shields.io/badge/kernel-6.18%2B-blue?logo=raspberrypi)](https://github.com/raspberrypi/linux/tree/rpi-6.18.y)
 
@@ -38,14 +37,35 @@ curl -fsSLO https://apt.kurokesu.com/setup.sh
 sudo sh setup.sh
 ```
 
-Install driver and camera stack:
+Install camera stack:
 
 ```bash
 sudo apt update
-sudo apt install -y imx908-rpi-dkms rpicam-apps
+sudo apt install -y rpicam-apps
 ```
 
 *With archive enabled, apt resolves Kurokesu `rpicam-apps` and `libcamera` forks with IMX908 support as updates to stock packages. Later updates arrive with regular `apt upgrade`.*
+
+Install required tools:
+
+```bash
+sudo apt install -y git
+sudo apt install -y --no-install-recommends dkms
+```
+
+Clone this repository:
+
+```bash
+cd ~
+git clone https://github.com/Kurokesu/imx908-rpi-driver.git
+cd imx908-rpi-driver/
+```
+
+Run install script:
+
+```bash
+sudo ./install.sh
+```
 
 Edit boot configuration:
 
@@ -96,6 +116,8 @@ On headless systems, capture a still image instead:
 rpicam-still -o test.jpg
 ```
 
+*To build `libcamera` and `rpicam-apps` from source instead, see [libcamera/BUILDING.md](https://github.com/Kurokesu/libcamera/blob/kurokesu/BUILDING.md).*
+
 ## dtoverlay options
 
 `imx908` overlay supports comma-separated options to override defaults:
@@ -137,36 +159,7 @@ To change link frequency, append `,link-frequency=<Hz>`:
 dtoverlay=imx908,link-frequency=594000000
 ```
 
-## Build from source
-
-Install required tools:
-
-```bash
-sudo apt install -y git
-sudo apt install -y --no-install-recommends dkms
-```
-
-Clone this repository:
-
-```bash
-cd ~
-git clone https://github.com/Kurokesu/imx908-rpi-driver.git
-cd imx908-rpi-driver/
-```
-
-If driver was installed from apt archive previously, remove it first:
-
-```bash
-sudo apt remove imx908-rpi-dkms
-```
-
-Run install script:
-
-```bash
-sudo ./install.sh
-```
-
-Camera stack, boot configuration and verification follow [Install](#install). Skip `imx908-rpi-dkms` there, only `rpicam-apps` is needed. To build `libcamera` and `rpicam-apps` from source as well, see [libcamera/BUILDING.md](https://github.com/Kurokesu/libcamera/blob/kurokesu/BUILDING.md).
+## Uninstall
 
 Run uninstall script to remove driver:
 
