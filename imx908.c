@@ -617,7 +617,6 @@ static int imx908_enum_frame_size(struct v4l2_subdev *sd,
 }
 
 static int imx908_set_pad_format(struct v4l2_subdev *sd,
-				 const struct v4l2_subdev_client_info *ci,
 				 struct v4l2_subdev_state *sd_state,
 				 struct v4l2_subdev_format *fmt)
 {
@@ -660,7 +659,6 @@ static int imx908_set_pad_format(struct v4l2_subdev *sd,
 }
 
 static int imx908_get_selection(struct v4l2_subdev *sd,
-				const struct v4l2_subdev_client_info *ci,
 				struct v4l2_subdev_state *sd_state,
 				struct v4l2_subdev_selection *sel)
 {
@@ -757,7 +755,7 @@ static int imx908_init_state(struct v4l2_subdev *sd,
 
 	*v4l2_subdev_state_get_crop(sd_state, IMX908_SOURCE_PAD) = imx908_active_area;
 
-	return imx908_set_pad_format(sd, NULL, sd_state, &fmt);
+	return imx908_set_pad_format(sd, sd_state, &fmt);
 }
 
 static const struct v4l2_subdev_video_ops imx908_video_ops = {
