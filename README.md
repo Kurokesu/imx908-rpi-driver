@@ -173,7 +173,7 @@ Remove `dtoverlay=imx908` from `/boot/firmware/config.txt`, then reboot.
 
 ## Driver source
 
-`imx908.c` is Sony's driver from linux-media `next`, commit [4c636c93](https://gitlab.freedesktop.org/linux-media/media-committers/-/commit/4c636c93) "media: i2c: Add Sony IMX908 image sensor driver". Only change drops client info argument from subdev pad operations, since Raspberry Pi kernel 6.18 does not have it yet. Driver fixes go upstream to linux-media.
+`imx908.c` is Sony's driver from linux-media `next`, commit [4c636c93](https://gitlab.freedesktop.org/linux-media/media-committers/-/commit/4c636c93) "media: i2c: Add Sony IMX908 image sensor driver". Only change drops client info argument from subdev pad operations, since Raspberry Pi kernel 6.18 does not have it yet.
 
 ## Credits
 
