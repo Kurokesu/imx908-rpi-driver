@@ -80,6 +80,11 @@
 #define IMX908_REG_HMAX		CCI_REG16_LE(0x302c)	/* [15:0] */
 #define IMX908_HMAX_MAX		0xffff
 #define IMX908_HMAX_DEFAULT	1100
+/* Line time beyond MIPI payload */
+#define IMX908_HMAX_OVERHEAD	48
+/* Minimum line length is set by ADC conversion time */
+#define IMX908_HMAX_MIN_10BIT	366
+#define IMX908_HMAX_MIN_12BIT	440
 
 #define IMX908_REG_LANEMODE	CCI_REG8(0x3040)
 #define IMX908_LANEMODE_2LANE	0x01
@@ -333,6 +338,7 @@ static u16 imx908_calc_hmax(u32 width, u32 hblank)
 /* Horizontal cropping is digital, so the full width is always read out */
 static u16 imx908_calc_min_hmax(struct imx908 *imx, u8 bpp)
 {
+	u16 hmax_min;
 	u64 link_hz = imx908_link_freqs[imx->link_freq_idx];
 	u64 num = (u64)imx908_active_area.width * bpp * IMX908_VTPXCK_HZ;
 	u64 den = (u64)imx->num_lanes * link_hz * 2; /* DDR */
@@ -342,7 +348,10 @@ static u16 imx908_calc_min_hmax(struct imx908 *imx, u8 bpp)
 	 * (e.g. 4 lanes * 720 MHz * 2 = 5.76 GHz), so DIV_ROUND_UP_ULL / do_div
 	 * would truncate the divisor to u32. Use a full 64/64 division.
 	 */
-	return DIV64_U64_ROUND_UP(num, den);
+	hmax_min = DIV64_U64_ROUND_UP(num, den) + IMX908_HMAX_OVERHEAD;
+
+	return max_t(u16, hmax_min, bpp == 12 ? IMX908_HMAX_MIN_12BIT :
+						IMX908_HMAX_MIN_10BIT);
 }
 
 static u32 imx908_calc_min_vblank(const struct v4l2_rect *crop)
