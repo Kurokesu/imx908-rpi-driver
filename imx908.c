@@ -45,7 +45,7 @@
 
 /* ---- Crop */
 #define IMX908_REG_WINMODE	CCI_REG8(0x3018)	/* [3:0] */
-#define IMX908_WINMODE_ALLPIX	0x00	/* All-pixel readout mode */
+#define IMX908_WINMODE_CROP	0x04	/* Window cropping mode */
 
 /* ---- Flip */
 #define IMX908_REG_HREVERSE	CCI_REG8(0x3020)
@@ -86,9 +86,16 @@
 #define IMX908_HMAX_MIN_10BIT	366
 #define IMX908_HMAX_MIN_12BIT	440
 
+#define IMX908_REG_PIX_HST	CCI_REG16_LE(0x303c)
+#define IMX908_REG_PIX_HWIDTH	CCI_REG16_LE(0x303e)
+
 #define IMX908_REG_LANEMODE	CCI_REG8(0x3040)
 #define IMX908_LANEMODE_2LANE	0x01
 #define IMX908_LANEMODE_4LANE	0x03
+
+#define IMX908_REG_PIX_VST	CCI_REG16_LE(0x3044)
+#define IMX908_REG_PIX_VWIDTH	CCI_REG16_LE(0x3046)
+#define IMX908_IGNORED_LINES	4
 
 /* ---- Shutter */
 #define IMX908_REG_SHR0		CCI_REG24_LE(0x3050)	/* [19:0] */
@@ -481,7 +488,6 @@ static int imx908_set_mode(struct imx908 *imx,
 	}
 
 	cci_write(imx->cci, IMX908_REG_XMASTER, IMX908_CONTROLLER_MODE, &ret);
-	cci_write(imx->cci, IMX908_REG_WINMODE, IMX908_WINMODE_ALLPIX, &ret);
 	cci_write(imx->cci, IMX908_REG_ADBIT, adbit, &ret);
 	cci_write(imx->cci, IMX908_REG_MDBIT, mdbit, &ret);
 	cci_write(imx->cci, CCI_REG8(0x359c), reg359c_value, &ret);
@@ -494,6 +500,26 @@ static int imx908_set_mode(struct imx908 *imx,
 	cci_write(imx->cci, IMX908_REG_LANEMODE, imx->num_lanes == 2 ?
 		  IMX908_LANEMODE_2LANE : IMX908_LANEMODE_4LANE, &ret);
 	cci_write(imx->cci, IMX908_REG_BLKLEVEL, blklevel, &ret);
+
+	return ret;
+}
+
+static int imx908_set_window(struct imx908 *imx,
+			     const struct v4l2_rect *crop)
+{
+	int ret = 0;
+	u32 vst = crop->top - imx908_active_area.top;
+
+	/* Ignored lines lead in normal readout and trail under vflip */
+	if (!imx->ctrls.vflip->val)
+		vst += IMX908_IGNORED_LINES;
+
+	cci_write(imx->cci, IMX908_REG_WINMODE, IMX908_WINMODE_CROP, &ret);
+	cci_write(imx->cci, IMX908_REG_PIX_HST,
+		  crop->left - imx908_active_area.left, &ret);
+	cci_write(imx->cci, IMX908_REG_PIX_HWIDTH, crop->width, &ret);
+	cci_write(imx->cci, IMX908_REG_PIX_VST, vst, &ret);
+	cci_write(imx->cci, IMX908_REG_PIX_VWIDTH, crop->height, &ret);
 
 	return ret;
 }
@@ -700,6 +726,7 @@ static int imx908_enable_streams(struct v4l2_subdev *sd,
 {
 	const struct v4l2_mbus_framefmt *format;
 	struct imx908 *imx = to_imx908(sd);
+	const struct v4l2_rect *crop;
 	int ret;
 
 	ret = pm_runtime_resume_and_get(imx->dev);
@@ -713,6 +740,11 @@ static int imx908_enable_streams(struct v4l2_subdev *sd,
 
 	format = v4l2_subdev_state_get_format(sd_state, IMX908_SOURCE_PAD);
 	ret = imx908_set_mode(imx, format);
+	if (ret)
+		goto err_rpm_put;
+
+	crop = v4l2_subdev_state_get_crop(sd_state, IMX908_SOURCE_PAD);
+	ret = imx908_set_window(imx, crop);
 	if (ret)
 		goto err_rpm_put;
 
