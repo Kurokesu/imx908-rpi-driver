@@ -127,7 +127,7 @@ rpicam-still -o test.jpg
 | [`cam0`](#cam0) | Use cam0 port instead of cam1 | cam1 |
 | [`4lane`](#4lane) | Use 4-lane MIPI CSI-2 (if wired) | 2 lanes |
 | [`link-frequency=<Hz>`](#link-frequency) | Set MIPI CSI-2 link frequency (Hz) | 720000000 |
-| `rotation=<deg>` | Sensor mounting rotation | 180 |
+| `rotation=<deg>` | Sensor mounting rotation | 0 |
 | `orientation=<n>` | Camera orientation (0 front, 1 back, 2 external) | 2 |
 
 ### cam0
