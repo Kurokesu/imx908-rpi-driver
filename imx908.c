@@ -88,6 +88,8 @@
 
 #define IMX908_REG_PIX_HST	CCI_REG16_LE(0x303c)
 #define IMX908_REG_PIX_HWIDTH	CCI_REG16_LE(0x303e)
+#define IMX908_PIX_HWIDTH_MIN	1040
+#define IMX908_PIX_HWIDTH_STEP	16
 
 #define IMX908_REG_LANEMODE	CCI_REG8(0x3040)
 #define IMX908_LANEMODE_2LANE	0x01
@@ -95,6 +97,9 @@
 
 #define IMX908_REG_PIX_VST	CCI_REG16_LE(0x3044)
 #define IMX908_REG_PIX_VWIDTH	CCI_REG16_LE(0x3046)
+#define IMX908_PIX_VWIDTH_MIN	1136
+/* Step of HST, VST and VWIDTH */
+#define IMX908_PIX_STEP		4
 #define IMX908_IGNORED_LINES	4
 
 /* ---- Shutter */
@@ -421,6 +426,33 @@ static int imx908_update_hblank_limits(struct imx908 *imx, u32 width, u8 bpp)
 					def_hblank);
 }
 
+static int imx908_update_vblank_limits(struct imx908 *imx,
+				       const struct v4l2_rect *crop)
+{
+	u32 min_vblank = imx908_calc_min_vblank(crop);
+	u32 max_vblank = IMX908_VMAX_MAX - crop->height;
+	u32 def_vblank = IMX908_VMAX_DEFAULT - crop->height;
+	u32 max_exp = IMX908_VMAX_DEFAULT - IMX908_MIN_SHR0;
+	int ret;
+
+	/* Update limits and set FPS to default */
+	ret = __v4l2_ctrl_modify_range(imx->ctrls.vblank, min_vblank,
+				       max_vblank, 1, def_vblank);
+	if (ret)
+		return ret;
+
+	ret = __v4l2_ctrl_s_ctrl(imx->ctrls.vblank, def_vblank);
+	if (ret)
+		return ret;
+
+	/* Update max exposure while meeting expected vblanking */
+	ret = __v4l2_ctrl_modify_range(imx->ctrls.exposure, IMX908_EXPOSURE_MIN,
+				       max_exp, IMX908_EXPOSURE_STEP,
+				       max_exp / 2);
+
+	return ret;
+}
+
 /* ------------------ Pattern Generator (TPG) ----------------------- */
 static const char * const imx908_tpg_menu[] = {
 	"Disabled",
@@ -507,8 +539,8 @@ static int imx908_set_mode(struct imx908 *imx,
 static int imx908_set_window(struct imx908 *imx,
 			     const struct v4l2_rect *crop)
 {
-	int ret = 0;
 	u32 vst = crop->top - imx908_active_area.top;
+	int ret = 0;
 
 	/* Ignored lines lead in normal readout and trail under vflip */
 	if (!imx->ctrls.vflip->val)
@@ -659,6 +691,7 @@ static int imx908_set_pad_format(struct v4l2_subdev *sd,
 {
 	struct imx908 *imx = to_imx908(sd);
 	struct v4l2_mbus_framefmt *format;
+	const struct v4l2_rect *crop;
 
 	if (fmt->which == V4L2_SUBDEV_FORMAT_ACTIVE &&
 	    v4l2_subdev_is_streaming(sd))
@@ -671,8 +704,9 @@ static int imx908_set_pad_format(struct v4l2_subdev *sd,
 	else
 		format->code = IMX908_DEFAULT_MBUS_CODE;
 
-	format->width = imx908_active_area.width;
-	format->height = imx908_active_area.height;
+	crop = v4l2_subdev_state_get_crop(sd_state, fmt->pad);
+	format->width = crop->width;
+	format->height = crop->height;
 
 	/* Fully define metadata */
 	format->field        = V4L2_FIELD_NONE;
@@ -717,6 +751,57 @@ static int imx908_get_selection(struct v4l2_subdev *sd,
 	default:
 		return -EINVAL;
 	}
+}
+
+static int imx908_set_selection(struct v4l2_subdev *sd,
+				struct v4l2_subdev_state *sd_state,
+				struct v4l2_subdev_selection *sel)
+{
+	struct imx908 *imx = to_imx908(sd);
+	struct v4l2_mbus_framefmt *format;
+	struct v4l2_rect *crop;
+	struct v4l2_rect rect;
+
+	if (sel->target != V4L2_SEL_TGT_CROP)
+		return -EINVAL;
+
+	if (sel->which == V4L2_SUBDEV_FORMAT_ACTIVE &&
+	    v4l2_subdev_is_streaming(sd))
+		return -EBUSY;
+
+	rect.width = clamp_t(u32, ALIGN(sel->r.width, IMX908_PIX_HWIDTH_STEP),
+			     IMX908_PIX_HWIDTH_MIN, imx908_active_area.width);
+	rect.height = clamp_t(u32, ALIGN(sel->r.height, IMX908_PIX_STEP),
+			      IMX908_PIX_VWIDTH_MIN, imx908_active_area.height);
+	rect.left = clamp_t(s32, ALIGN(sel->r.left, IMX908_PIX_STEP),
+			    imx908_active_area.left,
+			    imx908_active_area.left +
+			    imx908_active_area.width - rect.width);
+	rect.top = clamp_t(s32, ALIGN(sel->r.top, IMX908_PIX_STEP),
+			   imx908_active_area.top,
+			   imx908_active_area.top +
+			   imx908_active_area.height - rect.height);
+
+	crop = v4l2_subdev_state_get_crop(sd_state, sel->pad);
+	format = v4l2_subdev_state_get_format(sd_state, sel->pad);
+
+	*crop = rect;
+	format->width = rect.width;
+	format->height = rect.height;
+	sel->r = rect;
+
+	/* Limits track real controls only for ACTIVE state */
+	if (sel->which == V4L2_SUBDEV_FORMAT_ACTIVE) {
+		int ret = imx908_update_hblank_limits(imx, rect.width,
+						      imx908_bits_per_pixel(format->code));
+
+		if (ret)
+			return ret;
+
+		return imx908_update_vblank_limits(imx, &rect);
+	}
+
+	return 0;
 }
 
 static int imx908_enable_streams(struct v4l2_subdev *sd,
@@ -818,6 +903,7 @@ static const struct v4l2_subdev_pad_ops imx908_pad_ops = {
 	.get_fmt             = v4l2_subdev_get_fmt,
 	.set_fmt             = imx908_set_pad_format,
 	.get_selection       = imx908_get_selection,
+	.set_selection       = imx908_set_selection,
 	.enable_streams      = imx908_enable_streams,
 	.disable_streams     = imx908_disable_streams,
 };
