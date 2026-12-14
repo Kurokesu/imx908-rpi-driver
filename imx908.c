@@ -309,6 +309,8 @@ struct imx908 {
 		struct v4l2_ctrl *exposure;
 		struct v4l2_ctrl *vblank;
 		struct v4l2_ctrl *hblank;
+		struct v4l2_ctrl *hflip;
+		struct v4l2_ctrl *vflip;
 	} ctrls;
 };
 
@@ -726,6 +728,10 @@ static int imx908_enable_streams(struct v4l2_subdev *sd,
 	if (ret)
 		goto err_rpm_put;
 
+	/* vflip and hflip cannot change during streaming */
+	__v4l2_ctrl_grab(imx->ctrls.vflip, true);
+	__v4l2_ctrl_grab(imx->ctrls.hflip, true);
+
 	return 0;
 
 err_rpm_put:
@@ -743,6 +749,9 @@ static int imx908_disable_streams(struct v4l2_subdev *sd,
 
 	cci_write(imx->cci, IMX908_REG_STANDBY, IMX908_STANDBY_EN, &ret);
 	cci_write(imx->cci, IMX908_REG_XMSTA, IMX908_XMSTA_STOP, &ret);
+
+	__v4l2_ctrl_grab(imx->ctrls.vflip, false);
+	__v4l2_ctrl_grab(imx->ctrls.hflip, false);
 
 	pm_runtime_put_autosuspend(imx->dev);
 
@@ -977,8 +986,10 @@ static int imx908_init_controls(struct imx908 *imx)
 				     ARRAY_SIZE(imx908_tpg_menu) - 1, 0, 0,
 				     imx908_tpg_menu);
 
-	v4l2_ctrl_new_std(hdl, &imx908_ctrl_ops, V4L2_CID_HFLIP, 0, 1, 1, 0);
-	v4l2_ctrl_new_std(hdl, &imx908_ctrl_ops, V4L2_CID_VFLIP, 0, 1, 1, 0);
+	imx->ctrls.hflip = v4l2_ctrl_new_std(hdl, &imx908_ctrl_ops,
+					     V4L2_CID_HFLIP, 0, 1, 1, 0);
+	imx->ctrls.vflip = v4l2_ctrl_new_std(hdl, &imx908_ctrl_ops,
+					     V4L2_CID_VFLIP, 0, 1, 1, 0);
 
 	v4l2_ctrl_new_fwnode_properties(hdl, &imx908_ctrl_ops, &props);
 	if (hdl->error)
