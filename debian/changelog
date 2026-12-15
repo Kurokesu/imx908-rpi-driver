@@ -1,3 +1,15 @@
+imx908-rpi-dkms (0.2.0-1) unstable; urgency=medium
+
+  * Add line overhead to minimum line length. Frames at minimum horizontal
+    blanking came out sheared, which broke every libcamera capture.
+  * Read out exactly reported crop rectangle, also with flips.
+  * Reject flip changes while streaming.
+  * Add crop selection to read out smaller window of pixel array at higher
+    framerate.
+  * Set overlay default rotation to 0, matching module mounting.
+
+ -- Danius Kalvaitis <danius@kurokesu.com>  Tue, 15 Dec 2026 11:08:21 +0200
+
 imx908-rpi-dkms (0.1.0-1) unstable; urgency=medium
 
   * Initial release as a DKMS source package.
